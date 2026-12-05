@@ -12,8 +12,9 @@ Open the single link and press **Run a live $1 payment** — no install, no sign
 
 Hosted on Render, deployed from this repository.
 
-> The free Render instance sleeps after 15 minutes of inactivity, so the first visit can
-> take up to a minute to wake. After that it responds in well under a second.
+> Render's free plan stops an idle service after 15 minutes. A scheduled GitHub
+> Action pings it every 5 minutes to keep it warm — see
+> [Keeping the free instance awake](#keeping-the-free-instance-awake).
 
 ### Submission docs
 
@@ -91,7 +92,7 @@ variables.
 
 1. Push this repository to GitHub.
 2. In Render, choose **New → Blueprint** and select the repo. Render reads
-   `render.yaml` and creates a Docker web service named `x402-paypal-judge-demo`.
+   `render.yaml` and creates a Docker web service named `x402-paypal-agent-pay`.
 3. Fill the secrets marked `sync: false` when prompted:
 
    | Variable | Value |
@@ -110,12 +111,39 @@ variables.
 
 Two Render behaviours worth knowing:
 
-- **Free plan sleeps after 15 minutes idle**, so the first visit can take ~50 seconds
-  to wake. For a judged demo window, use `plan: starter`, or ping
-  `/actuator/health` every few minutes.
+- **Free plan sleeps after 15 minutes idle.** The included keep-warm workflow
+  prevents that; see [Keeping the free instance awake](#keeping-the-free-instance-awake)
+  for the caveats and alternatives.
 - The container filesystem is **ephemeral**. `render.yaml` therefore sets H2 to
   in-memory and disables the H2 console. Judge sessions are created per page load, so
   nothing needs to persist.
+
+### Keeping the free instance awake
+
+Render's free plan **stops a web service after 15 minutes without inbound traffic**.
+The next request then waits roughly a minute for the container and JVM to start. Render
+shows its own loading page during that window, so a judge never sees a blank tab, but a
+minute is still a bad first impression.
+
+This repository includes [`.github/workflows/keep-warm.yml`](.github/workflows/keep-warm.yml),
+which requests `/actuator/health` every 5 minutes. That request is inbound traffic, so
+the service never reaches the idle threshold. The schedule is active as soon as the
+workflow is on the default branch; you can also trigger it by hand from the **Actions**
+tab.
+
+Three caveats, stated plainly:
+
+- **GitHub schedules are best-effort.** Under load a run can be delayed by several
+  minutes. A 5-minute cadence against a 15-minute timeout absorbs most of that, but it is
+  not a guarantee. For a hard guarantee, point a free uptime monitor at the same URL:
+  [cron-job.org](https://cron-job.org) (1-minute checks) or
+  [UptimeRobot](https://uptimerobot.com) (5-minute checks on the free plan).
+- **The free plan includes 750 instance-hours per workspace per month.** One service kept
+  awake 24/7 uses about 744 in a 31-day month, so that only fits if it is the workspace's
+  only free web service. If you run others, keep this warm only during the judging
+  window, or move it to `plan: starter`.
+- **Render can still restart a free service at any time.** Keep-warm lowers the chance of
+  a cold start; it cannot remove it.
 
 ### Local tunnel (fallback only)
 

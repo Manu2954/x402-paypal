@@ -13,7 +13,8 @@ Platform: YouTube, public or unlisted, no password
 - [ ] Close every other tab, mute notifications, hide the bookmarks bar
 - [ ] Do **not** show `.env`, a terminal with tokens, or the PayPal dashboard
 - [ ] Do one practice run, then reset with **Start a new judge session**
-- [ ] If the host sleeps, load the page once and wait for it to wake before recording
+- [ ] The keep-warm action is running; if the host is cold anyway, load the page once and
+      wait for it to wake before recording
 
 ---
 

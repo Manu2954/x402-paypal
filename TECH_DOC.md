@@ -623,7 +623,16 @@ docker run --env-file .env -p 8080:8080 x402-paypal
 | --- | --- |
 | URL | `https://x402-paypal-agent-pay.onrender.com/` |
 | Host | Render, Docker runtime, blueprint from `render.yaml` |
+| Plan | Free: 0.1 CPU, 512 MB, 750 instance-hours per workspace per month |
 | Health | `https://x402-paypal-agent-pay.onrender.com/actuator/health` |
+| Keep-warm | `.github/workflows/keep-warm.yml`, health ping every 5 minutes |
+
+Render stops a free service after 15 minutes without inbound traffic, and the next
+request waits about a minute for the container and JVM. The keep-warm workflow keeps the
+service inside that window. Measured JVM boot on this codebase is ~2.5 s on a laptop, so
+almost all of the observed cold start is Render provisioning rather than application
+startup; JVM flags (`TieredStopAtLevel`, serial GC) changed the local number by less than
+the run-to-run noise, so they are deliberately not used.
 
 Verified against the live deployment:
 
