@@ -91,4 +91,8 @@ public class PrincipalEntity {
     public void setStatus(String status) {
         this.status = status;
     }
+
+    public void setApiKeyHash(String apiKeyHash) {
+        this.apiKeyHash = apiKeyHash;
+    }
 }

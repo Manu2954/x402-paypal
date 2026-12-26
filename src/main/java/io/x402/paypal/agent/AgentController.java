@@ -51,6 +51,12 @@ public class AgentController {
         );
     }
 
+    @PostMapping("/me/rotate-key")
+    public AgentService.RotatedKey rotateKey(HttpServletRequest request) {
+        String principalId = (String) request.getAttribute(AgentAuthFilter.PRINCIPAL_ID_ATTRIBUTE);
+        return agentService.rotateKey(principalId);
+    }
+
     @GetMapping("/me/payments")
     public List<PaymentAttemptView> payments(HttpServletRequest request,
                                              @RequestParam(required = false) String status,
