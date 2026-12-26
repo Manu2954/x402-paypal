@@ -49,6 +49,18 @@ public class AgentService {
         return new AgentBootstrap(agentId, apiKey, cryptoService.agentHmacSecret(agentId), budgetCents);
     }
 
+    @Transactional
+    public RotatedKey rotateKey(String principalId) {
+        PrincipalEntity principal = requireActive(principalId);
+        String apiKey = Ids.apiKey();
+        principal.setApiKeyHash(cryptoService.sha256Hex(apiKey));
+        principalRepository.save(principal);
+        return new RotatedKey(principal.getId(), apiKey);
+    }
+
+    public record RotatedKey(String agentId, String apiKey) {
+    }
+
     public PrincipalEntity requireActive(String principalId) {
         PrincipalEntity principal = principalRepository.findById(principalId)
                 .orElseThrow(() -> new IllegalArgumentException("Agent not found"));
