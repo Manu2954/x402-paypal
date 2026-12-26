@@ -91,7 +91,8 @@ public class PremiumController {
         }
 
         if (payload.payload() != null) {
-            Optional<PaymentResult> replay = paymentService.replay(principalId, payload.payload().challengeId());
+            Optional<PaymentResult> replay = paymentService.replay(
+                    principalId, payload.payload().challengeId(), "GET", resource);
             if (replay.isPresent()) {
                 return response(replay.get(), principalId, true);
             }

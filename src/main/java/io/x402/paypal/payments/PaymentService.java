@@ -13,6 +13,7 @@ import io.x402.paypal.enrollment.EnrollmentRepository;
 import io.x402.paypal.paypal.OrdersClient;
 import io.x402.paypal.paypal.PayPalApiException;
 import io.x402.paypal.payment.ChallengeEntity;
+import io.x402.paypal.payment.ChallengeRepository;
 import io.x402.paypal.payment.PaymentAttemptEntity;
 import io.x402.paypal.payment.PaymentAttemptRepository;
 import io.x402.paypal.premium.PremiumContent;
@@ -32,17 +33,20 @@ public class PaymentService {
     private final OrdersClient ordersClient;
     private final CryptoService cryptoService;
     private final ChallengeService challengeService;
+    private final ChallengeRepository challengeRepository;
     private final ObjectMapper objectMapper;
 
     public PaymentService(PaymentAttemptRepository attemptRepository, PrincipalRepository principalRepository,
                           EnrollmentRepository enrollmentRepository, OrdersClient ordersClient,
-                          CryptoService cryptoService, ChallengeService challengeService, ObjectMapper objectMapper) {
+                          CryptoService cryptoService, ChallengeService challengeService,
+                          ChallengeRepository challengeRepository, ObjectMapper objectMapper) {
         this.attemptRepository = attemptRepository;
         this.principalRepository = principalRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.ordersClient = ordersClient;
         this.cryptoService = cryptoService;
         this.challengeService = challengeService;
+        this.challengeRepository = challengeRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -54,7 +58,8 @@ public class PaymentService {
         }
 
         if (!challengeService.consumeIfUnused(challenge)) {
-            return replay(principalId, challenge.getId()).orElseThrow(() -> new X402Exception(
+            return replay(principalId, challenge.getId(), challenge.getMethod(), challenge.getResource())
+                    .orElseThrow(() -> new X402Exception(
                     "REPLAY_DETECTED", "Challenge was already used", null, null, null));
         }
 
@@ -141,13 +146,16 @@ public class PaymentService {
         }
     }
 
-    public Optional<PaymentResult> replay(String principalId, String challengeId) {
+    public Optional<PaymentResult> replay(String principalId, String challengeId,
+                                          String expectedMethod, String expectedResource) {
         if (challengeId == null) {
             return Optional.empty();
         }
         return attemptRepository.findByChallengeId(challengeId)
                 .filter(attempt -> attempt.getPrincipalId().equals(principalId))
                 .filter(attempt -> "SETTLED".equals(attempt.getStatus()))
+                .filter(attempt -> challengeMatches(attempt.getChallengeId(), principalId,
+                        expectedMethod, expectedResource))
                 .map(attempt -> new PaymentResult(
                         attempt.getId(),
                         attempt.getOrderId(),
@@ -160,6 +168,18 @@ public class PaymentService {
                         attempt.getContentType(),
                         true
                 ));
+    }
+
+    private boolean challengeMatches(String challengeId, String principalId,
+                                     String expectedMethod, String expectedResource) {
+        if (challengeId == null || expectedMethod == null || expectedResource == null) {
+            return false;
+        }
+        return challengeRepository.findById(challengeId)
+                .filter(challenge -> challenge.getPrincipalId().equals(principalId))
+                .filter(challenge -> expectedMethod.equals(challenge.getMethod()))
+                .filter(challenge -> expectedResource.equals(challenge.getResource()))
+                .isPresent();
     }
 
     public PaymentAttemptView view(String principalId, String attemptId) {
