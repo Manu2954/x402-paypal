@@ -133,9 +133,26 @@ public class WebhookService {
         if (attempt == null || "SETTLED".equals(attempt.getStatus())) {
             return;
         }
-        attempt.setCaptureId(captureId);
-        attempt.setStatus("SETTLED");
-        attemptRepository.save(attempt);
+        if ("FAILED".equals(attempt.getStatus())) {
+            if (principalRepository.reserveBudget(attempt.getPrincipalId(), attempt.getAmountCents()) == 0) {
+                attempt.setErrorCode("BUDGET_EXCEEDED");
+                attemptRepository.save(attempt);
+                return;
+            }
+            if (captureId != null) {
+                attempt.setCaptureId(captureId);
+            }
+            attempt.setStatus("SETTLED");
+            attemptRepository.save(attempt);
+            return;
+        }
+        if ("PROCESSING".equals(attempt.getStatus()) || "REQUIRES_ACTION".equals(attempt.getStatus())) {
+            if (captureId != null) {
+                attempt.setCaptureId(captureId);
+            }
+            attempt.setStatus("SETTLED");
+            attemptRepository.save(attempt);
+        }
     }
 
     private void captureDenied(String captureId, String orderId) {
