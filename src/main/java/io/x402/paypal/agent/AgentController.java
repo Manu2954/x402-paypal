@@ -1,7 +1,10 @@
 package io.x402.paypal.agent;
 
+import java.util.List;
 import java.util.Map;
 
+import io.x402.paypal.payments.PaymentAttemptView;
+import io.x402.paypal.payments.PaymentService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -12,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -20,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AgentController {
 
     private final AgentService agentService;
+    private final PaymentService paymentService;
 
-    public AgentController(AgentService agentService) {
+    public AgentController(AgentService agentService, PaymentService paymentService) {
         this.agentService = agentService;
+        this.paymentService = paymentService;
     }
 
     @PostMapping
@@ -43,6 +49,14 @@ public class AgentController {
                 "periodStart", principal.getPeriodStart().toString(),
                 "status", principal.getStatus()
         );
+    }
+
+    @GetMapping("/me/payments")
+    public List<PaymentAttemptView> payments(HttpServletRequest request,
+                                             @RequestParam(required = false) String status,
+                                             @RequestParam(required = false) Integer limit) {
+        String principalId = (String) request.getAttribute(AgentAuthFilter.PRINCIPAL_ID_ATTRIBUTE);
+        return paymentService.history(principalId, status, limit);
     }
 
     public record CreateAgentRequest(

@@ -3,6 +3,7 @@ package io.x402.paypal.payments;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -19,6 +20,7 @@ import io.x402.paypal.security.CryptoService;
 import io.x402.paypal.security.Ids;
 import io.x402.paypal.x402.ChallengeService;
 import io.x402.paypal.x402.X402Exception;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -163,6 +165,22 @@ public class PaymentService {
     public PaymentAttemptView view(String principalId, String attemptId) {
         PaymentAttemptEntity attempt = attemptRepository.findByIdAndPrincipalId(attemptId, principalId)
                 .orElseThrow(() -> new IllegalArgumentException("Payment attempt not found"));
+        return toView(attempt);
+    }
+
+    public List<PaymentAttemptView> history(String principalId, String status, Integer limit) {
+        int effectiveLimit = limit == null ? 20 : limit;
+        if (effectiveLimit < 1 || effectiveLimit > 100) {
+            throw new IllegalArgumentException("limit must be between 1 and 100");
+        }
+        PageRequest page = PageRequest.of(0, effectiveLimit);
+        List<PaymentAttemptEntity> attempts = status == null
+                ? attemptRepository.findByPrincipalIdOrderByCreatedAtDesc(principalId, page)
+                : attemptRepository.findByPrincipalIdAndStatusOrderByCreatedAtDesc(principalId, status, page);
+        return attempts.stream().map(this::toView).toList();
+    }
+
+    private PaymentAttemptView toView(PaymentAttemptEntity attempt) {
         return new PaymentAttemptView(
                 attempt.getId(),
                 attempt.getStatus(),
