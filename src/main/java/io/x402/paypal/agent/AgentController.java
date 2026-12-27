@@ -11,6 +11,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -55,6 +57,14 @@ public class AgentController {
     public AgentService.RotatedKey rotateKey(HttpServletRequest request) {
         String principalId = (String) request.getAttribute(AgentAuthFilter.PRINCIPAL_ID_ATTRIBUTE);
         return agentService.rotateKey(principalId);
+    }
+
+    @GetMapping("/me/spend-summary")
+    public ResponseEntity<PaymentService.SpendSummary> spendSummary(HttpServletRequest request) {
+        String principalId = (String) request.getAttribute(AgentAuthFilter.PRINCIPAL_ID_ATTRIBUTE);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(paymentService.spendSummary(principalId));
     }
 
     @GetMapping("/me/payments")

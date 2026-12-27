@@ -23,6 +23,7 @@ import io.x402.paypal.x402.ChallengeService;
 import io.x402.paypal.x402.X402Exception;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PaymentService {
@@ -186,6 +187,47 @@ public class PaymentService {
         PaymentAttemptEntity attempt = attemptRepository.findByIdAndPrincipalId(attemptId, principalId)
                 .orElseThrow(() -> new IllegalArgumentException("Payment attempt not found"));
         return toView(attempt);
+    }
+
+    @Transactional(readOnly = true)
+    public SpendSummary spendSummary(String principalId) {
+        long attempts = attemptRepository.countByPrincipalId(principalId);
+        long settledCount = attemptRepository.countByPrincipalIdAndStatus(principalId, "SETTLED");
+        long settledAmountCents = attemptRepository.sumAmountCentsByPrincipalIdAndStatus(principalId, "SETTLED");
+        long failedCount = attemptRepository.countByPrincipalIdAndStatus(principalId, "FAILED");
+        long failedAmountCents = attemptRepository.sumAmountCentsByPrincipalIdAndStatus(principalId, "FAILED");
+        long otherCount = attempts - settledCount - failedCount;
+
+        var principal = principalRepository.findById(principalId)
+                .orElseThrow(() -> new IllegalArgumentException("Principal not found"));
+        long budgetCents = principal.getBudgetCents();
+        long spentCents = principal.getSpentCents();
+        long remainingCents = Math.max(0, budgetCents - spentCents);
+
+        return new SpendSummary(
+                attempts,
+                settledCount,
+                settledAmountCents,
+                failedCount,
+                failedAmountCents,
+                otherCount,
+                budgetCents,
+                spentCents,
+                remainingCents
+        );
+    }
+
+    public record SpendSummary(
+            long attempts,
+            long settledCount,
+            long settledAmountCents,
+            long failedCount,
+            long failedAmountCents,
+            long otherCount,
+            long budgetCents,
+            long spentCents,
+            long remainingCents
+    ) {
     }
 
     public List<PaymentAttemptView> history(String principalId, String status, Integer limit) {
