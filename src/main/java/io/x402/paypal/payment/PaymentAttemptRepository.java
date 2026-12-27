@@ -5,8 +5,23 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface PaymentAttemptRepository extends JpaRepository<PaymentAttemptEntity, String> {
+
+    long countByPrincipalId(String principalId);
+
+    long countByPrincipalIdAndStatus(String principalId, String status);
+
+    @Query("""
+            select coalesce(sum(a.amountCents), 0)
+              from PaymentAttemptEntity a
+             where a.principalId = :principalId
+               and a.status = :status
+            """)
+    long sumAmountCentsByPrincipalIdAndStatus(@Param("principalId") String principalId,
+                                              @Param("status") String status);
 
     Optional<PaymentAttemptEntity> findByChallengeId(String challengeId);
 
